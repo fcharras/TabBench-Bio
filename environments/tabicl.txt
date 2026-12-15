@@ -1,0 +1,3 @@
+-e .[bio]
+tabicl @ git+https://github.com/soda-inria/tabicl.git@main
+torch==2.13.*

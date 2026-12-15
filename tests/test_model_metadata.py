@@ -134,6 +134,19 @@ def test_all_execution_models_require_metadata(catalog):
         load_registry(catalog)
 
 
+def test_tabicl_metadata_is_published_with_its_limits():
+    metadata = load_model_metadata()
+    tabicl = metadata["TABICL"]
+    assert not tabicl["hidden"]
+    assert tabicl["max_features"] is None
+    assert tabicl["supported_tasks"] == ["classification", "regression"]
+    assert tabicl["training_data_overlap"] is False
+    assert "TABICL" not in hidden_model_ids(metadata)
+    spec = load_registry()["TABICL"]
+    assert spec.max_features is None
+    assert spec.device == "gpu"
+
+
 def test_packaged_catalog_and_rosters_have_separate_roles(tmp_path, monkeypatch):
     shutil.copytree(ROOT / "configs", tmp_path / "configs")
     monkeypatch.setattr(model_metadata, "resource_root", lambda: tmp_path)
