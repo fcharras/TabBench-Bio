@@ -76,6 +76,7 @@ class _HttpRangeReader(io.RawIOBase):
         self.expected_bytes = expected_bytes
         self.position = 0
         self.session = requests.Session()
+        self.session.headers.update({"User-Agent": "tabbench-bio"})
         self.blocks: OrderedDict[int, bytes] = OrderedDict()
 
         response = self.session.head(url, timeout=180)

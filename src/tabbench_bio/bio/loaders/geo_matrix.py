@@ -494,7 +494,9 @@ class GeoMatrixLoader:
             )
 
         url = _series_url(accession)
-        response = requests.get(url, stream=True, timeout=180)
+        response = requests.get(
+            url, stream=True, timeout=180, headers={"User-Agent": "tabbench-bio"}
+        )
         response.raise_for_status()
         response.raw.decode_content = False
         with gzip.GzipFile(fileobj=response.raw) as compressed:
@@ -516,7 +518,12 @@ class GeoMatrixLoader:
                         text, bio_id=spec.bio_id, target=spec.target
                     )
         if record.processed_signals_url is not None:
-            response = requests.get(record.processed_signals_url, stream=True, timeout=180)
+            response = requests.get(
+                record.processed_signals_url,
+                stream=True,
+                timeout=180,
+                headers={"User-Agent": "tabbench-bio"},
+            )
             response.raise_for_status()
             response.raw.decode_content = False
             with gzip.GzipFile(fileobj=response.raw) as compressed:
