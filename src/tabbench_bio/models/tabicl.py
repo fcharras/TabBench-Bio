@@ -21,7 +21,7 @@ class _TabICLEstimator:
         from tabicl import TabICLClassifier, TabICLRegressor
 
         estimator = TabICLRegressor if self.regression else TabICLClassifier
-        self.model = estimator(device=self.fit_device, random_state=self.random_state)
+        self.model = estimator(batch_size=1, device=self.fit_device, random_state=self.random_state)
 
     def fit(self, X, y):
         self.prepare()

@@ -1,2 +1,2 @@
 -e .[bio]
-tabicl @ git+https://github.com/soda-inria/tabicl.git@main
+tabicl @ git+https://github.com/fcharras/tabicl.git@enh/memory-budget
