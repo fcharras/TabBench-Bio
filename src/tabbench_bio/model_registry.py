@@ -118,6 +118,12 @@ EXECUTION_REGISTRY = {
         environment="iltm",
         estimator="tabbench_bio.models.iltm:create_iltm",
     ),
+    "TABICL": ExecutionSpec(
+        device="gpu",
+        environment="tabicl",
+        estimator="tabbench_bio.models.tabicl:create_tabicl",
+        required_packages=("tabicl", "torch"),
+    ),
     "SELDON": ExecutionSpec(
         device="gpu",
         environment="seldon",

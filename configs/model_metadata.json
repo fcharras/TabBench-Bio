@@ -547,13 +547,13 @@
     "key": "TABICL",
     "display": "TabICL v2",
     "category": "Tabular Foundation",
-    "max_features": 2000,
+    "max_features": null,
     "supported_tasks": [
       "classification",
       "regression"
     ],
     "max_classes": null,
-    "hidden": true,
+    "hidden": false,
     "training_data_overlap": false,
     "source_url": "https://github.com/soda-inria/tabicl",
     "description": "TabICL v2 is a transformer pretrained on varied synthetic tables for classification and regression. It uses labelled training rows as context when predicting new rows, with attention designed to handle larger tables without requiring equally long tables throughout pretraining."

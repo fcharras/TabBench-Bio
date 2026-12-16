@@ -745,6 +745,83 @@ def test_tabsil_1_5_iltm_and_lightpfn_2_adapters(monkeypatch):
     assert lp2_clf.predict_proba(pd.DataFrame({"x": [4.0]})).shape == (1, 2)
 
 
+def test_tabicl_adapter_contract_through_a_fake_package(monkeypatch):
+    fake_torch = ModuleType("torch")
+    fake_torch.cuda = ModuleType("torch.cuda")
+    fake_torch.cuda.is_available = lambda: False
+    thread_limits = []
+    fake_torch.set_num_threads = thread_limits.append
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.delitem(sys.modules, "tabbench_bio.models._tfm", raising=False)
+    monkeypatch.delitem(sys.modules, "tabicl", raising=False)
+    monkeypatch.delitem(sys.modules, "tabbench_bio.models.tabicl", raising=False)
+
+    tabicl_mod = importlib.import_module("tabbench_bio.models.tabicl")
+    assert "tabicl" not in sys.modules
+
+    seen = {}
+
+    class FakeTabICL:
+        def __init__(self, **kwargs):
+            seen.setdefault("init", []).append(kwargs)
+
+        def fit(self, X, y):
+            self.classes_ = np.unique(y)
+            return self
+
+        def predict(self, X):
+            return np.full(len(X), 4.5)
+
+        def predict_proba(self, X):
+            return np.full((len(X), len(self.classes_)), 1.0 / len(self.classes_))
+
+    fake_tabicl = ModuleType("tabicl")
+    fake_tabicl.TabICLClassifier = FakeTabICL
+    fake_tabicl.TabICLRegressor = FakeTabICL
+    monkeypatch.setitem(sys.modules, "tabicl", fake_tabicl)
+
+    with pytest.raises(AssertionError, match="TABICL does not accept parameters"):
+        tabicl_mod.create_tabicl(
+            "classification",
+            num_cpus=2,
+            device="cpu",
+            random_state=1,
+            params={"n_estimators": 4},
+            time_limit=None,
+        )
+    with pytest.raises(AssertionError, match="time_limit must be > 0"):
+        tabicl_mod.create_tabicl(
+            "classification", num_cpus=2, device="cpu", random_state=1, params={}, time_limit=0.0
+        )
+    with pytest.raises(RuntimeError, match="requested a GPU"):
+        tabicl_mod.create_tabicl(
+            "classification", num_cpus=2, device="cuda", random_state=1, params={}, time_limit=None
+        )
+    assert "init" not in seen
+
+    clf = EstimatorModel(
+        tabicl_mod.create_tabicl,
+        TaskType.Classification,
+        num_cpus=3,
+        device="cpu",
+        random_state=7,
+        time_limit=60.0,
+    )
+    clf.fit(pd.DataFrame({"x": [0.0, 1.0, 2.0, 3.0], "target": ["a", "b", "a", "b"]}))
+    assert thread_limits[-1] == 3
+    assert seen["init"] == [{"device": "cpu", "random_state": 7}]
+    proba = clf.predict_proba(pd.DataFrame({"x": [4.0, 5.0]}, index=["q0", "q1"]))
+    assert list(proba.columns) == ["a", "b"]
+    np.testing.assert_allclose(proba.to_numpy(), [[0.5, 0.5], [0.5, 0.5]])
+
+    reg = EstimatorModel(
+        tabicl_mod.create_tabicl, TaskType.Regression, num_cpus=2, device="cpu", random_state=3
+    )
+    reg.fit(pd.DataFrame({"x": [0.0, 1.0, 2.0], "target": [10.0, 20.0, 30.0]}))
+    assert seen["init"][-1] == {"device": "cpu", "random_state": 3}
+    assert reg.predict(pd.DataFrame({"x": [4.0]})).iloc[0] == pytest.approx(4.5)
+
+
 def test_seldon_040_uses_native_cache_options(monkeypatch):
     seen = {}
 
@@ -1191,7 +1268,7 @@ def test_checked_xgb_fails_fast_when_cuda_falls_back_to_cpu(monkeypatch):
 def test_compute_predictions_fails_fast_on_retired_model_key(monkeypatch):
     monkeypatch.setattr(predictions, "ResultRepository", lambda *a: pytest.fail("Wrote results"))
     with pytest.raises(AssertionError, match="Unknown or retired model"):
-        predictions.compute_predictions({"subsample": None, "models": ["TABICL"]})
+        predictions.compute_predictions({"subsample": None, "models": ["FASTAI"]})
     with pytest.raises(AssertionError, match="Model overrides are only supported for AUTOGLUON"):
         predictions.compute_predictions(
             {"subsample": None, "models": ["RF"], "model_overrides": {"RF": {"optimize": True}}}
@@ -1243,7 +1320,7 @@ def test_compute_predictions_fails_fast_on_retired_model_key(monkeypatch):
         )
     with pytest.raises(AssertionError, match="Unknown or retired model in nan_policy"):
         predictions.compute_predictions(
-            {"subsample": None, "models": ["RF"], "nan_policy": {"TABICL": "median"}}
+            {"subsample": None, "models": ["RF"], "nan_policy": {"FASTAI": "median"}}
         )
     with pytest.raises(AssertionError, match="Non-canonical model key in model_overrides"):
         predictions.compute_predictions(

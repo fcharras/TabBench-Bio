@@ -46,6 +46,19 @@ def test_aliases_and_checkpoint_overrides():
     assert spec.estimator == "tabbench_bio.models.tabpfn_wide:create_tabpfn_wide"
 
 
+def test_tabicl_runs_as_a_native_gpu_peer():
+    spec = MODEL_REGISTRY["TABICL"]
+    assert spec.device == "gpu"
+    assert spec.environment == "tabicl"
+    assert spec.estimator == "tabbench_bio.models.tabicl:create_tabicl"
+    assert spec.required_packages == ("tabicl", "torch")
+    assert spec.aliases == ()
+    assert spec.hyperparameters == ()
+    assert not spec.inner_validation
+    assert spec.hard_max_cells is None
+    assert canonical_model_key("tabicl") == "TABICL"
+
+
 @pytest.mark.parametrize("key", ["LIGHTPFN"])
 def test_class_limit_is_a_design_skip(tmp_path, monkeypatch, debug_config, key):
     from unittest.mock import Mock

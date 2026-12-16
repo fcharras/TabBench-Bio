@@ -1,0 +1,2 @@
+-e .[bio]
+tabicl @ git+https://github.com/fcharras/tabicl.git@enh/memory-budget

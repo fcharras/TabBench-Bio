@@ -2,13 +2,16 @@
 
 import json
 import os
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pandas as pd
 import pytest
 
 from tabbench_bio import model_run
 from tabbench_bio.cli import main
+from tabbench_bio.config import cell_name
 from tabbench_bio.model_registry import MODEL_REGISTRY, model_entry
 
 
@@ -80,6 +83,51 @@ def test_probe_uses_selected_environment_and_preserves_gpu_allocation(tmp_path, 
 
     monkeypatch.setattr(model_run.subprocess, "run", probe)
     model_run.worker_environment("gpu", 32, str(python))
+
+
+def test_tabicl_full_grid_resolves_every_cell_before_fitting(tmp_path, monkeypatch):
+    """`tabbench-bio TABICL --full-grid` lists all cell configurations, then runs them."""
+    python = tmp_path / "bin/python"
+    python.parent.mkdir()
+    python.write_text("")
+    output = tmp_path / "results"
+    children = []
+
+    class EmptyRepository:
+        @classmethod
+        def from_root(cls, *_args, **_kwargs):
+            return cls()
+
+        def current_frame(self):
+            return pd.DataFrame()
+
+    monkeypatch.setattr(model_run, "worker_environment", lambda *a, **kw: ({}, {"gpu": "test"}))
+    monkeypatch.setattr(
+        model_run.subprocess, "run", lambda command, **kwargs: children.append(command)
+    )
+    monkeypatch.setattr(model_run, "consolidate_results", lambda root: Path(root, "results.sqlite"))
+    monkeypatch.setattr(model_run, "ResultRepository", EmptyRepository)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["tabbench-bio", "TABICL", "--full-grid", "--output", str(output), "--python", str(python)],
+    )
+    assert "tabicl" not in sys.modules
+
+    main()
+
+    grid = json.loads(
+        (Path(__file__).resolve().parents[1] / "configs/grid_sweep_all.json").read_text()
+    )
+    expected = {cell_name(cap, samples) for cap in grid["caps"] for samples in grid["samples"]}
+    written = {path.parent.name for path in output.glob("*/config.json")}
+    assert len(expected) == 28
+    assert written == expected
+    # One dependency probe precedes the cells; each cell then starts one runner child.
+    assert len(children) == 29
+    assert "verify_estimator" in " ".join(children[0])
+    assert all(command[1:3] == ["-m", "tabbench_bio.cli"] for command in children[1:])
+    assert "tabicl" not in sys.modules
 
 
 def test_registered_models_have_profiles():

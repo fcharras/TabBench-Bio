@@ -184,6 +184,7 @@ class TcgaLoader:
         import requests
 
         with requests.Session() as session:
+            session.headers.update({"User-Agent": "tabbench-bio"})
             sample_type_by_fid, patient_by_fid = self._query_files(
                 session, project=project, cfg=cfg
             )
@@ -216,6 +217,7 @@ class TcgaLoader:
         import requests
 
         with requests.Session() as session:
+            session.headers.update({"User-Agent": "tabbench-bio"})
             X = self._download_matrix(session, file_ids=file_ids, cfg=cfg)
         return X.loc[file_ids]
 

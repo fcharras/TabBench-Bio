@@ -93,7 +93,7 @@ class MgnifyLoader:
         from urllib3.util.retry import Retry
 
         session = requests.Session()
-        session.headers.update({"Accept": "application/json"})
+        session.headers.update({"Accept": "application/json", "User-Agent": "tabbench-bio"})
         session.mount(
             "https://",
             HTTPAdapter(
